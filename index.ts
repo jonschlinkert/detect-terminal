@@ -1,16 +1,41 @@
 import { execSync } from 'node:child_process';
 import path from 'node:path';
 
+export interface DetectOptions {
+  /** When true, prefer outermost terminal (GUI app) over multiplexers like tmux/screen */
+  preferOuter?: boolean;
+}
+
 /**
  * Attempt to detect the terminal using environment variables.
  */
 
-export const detectFromEnv = (): string | null => {
+export const detectFromEnv = (options: DetectOptions = {}): string | null => {
   const platform = process.platform;
+  const term = process.env.TERM?.trim()?.toLowerCase();
 
   // Android/Termux special case
   if (platform === 'android' && process.env.TERMUX_VERSION) {
     return 'termux';
+  }
+
+  // Check for multiplexers first (unless preferOuter is set)
+  if (!options.preferOuter && term) {
+    if (term.startsWith('tmux')) return 'tmux';
+    if (term.startsWith('screen')) return 'screen';
+  }
+
+  // Terminal-specific env vars (most reliable)
+  if (process.env.KITTY_PID) {
+    return 'kitty';
+  }
+
+  if (process.env.GHOSTTY_RESOURCES_DIR) {
+    return 'ghostty';
+  }
+
+  if (process.env.ALACRITTY_SOCKET || process.env.ALACRITTY_LOG) {
+    return 'alacritty';
   }
 
   // Check TERM_PROGRAM (reliable for many modern terminals)
@@ -37,6 +62,7 @@ export const detectFromEnv = (): string | null => {
       case 'powershell': return 'powershell';
       case 'putty': return 'putty';
       case 'qterminal': return 'qterminal';
+      case 'rio': return 'rio';
       case 'rxvt': return 'rxvt';
       case 'terminal.app': return 'terminal_app';
       case 'terminal': return 'terminal';
@@ -62,7 +88,6 @@ export const detectFromEnv = (): string | null => {
   }
 
   // Fallback: $TERM variable (common in UNIX)
-  const term = process.env.TERM?.trim()?.toLowerCase();
   if (term && term !== 'unknown') {
     // Special handling for xterm (often misidentified)
     if (term === 'xterm' || term === 'xterm-256color') {
@@ -99,6 +124,8 @@ export const detectFromEnv = (): string | null => {
     if (/dopamine/.test(term)) return 'dopamine';
     if (/kitty/.test(term)) return 'kitty';
     if (/ghostty/.test(term)) return 'ghostty';
+    if (/^foot/.test(term)) return 'foot';
+    if (/^rio/.test(term)) return 'rio';
 
     // Fallback: sanitize TERM value
     return term.replace(/[^a-z0-9]+/g, '_');
@@ -122,7 +149,7 @@ export const detectFromEnv = (): string | null => {
  * fallback: only if absolutely needed.
  */
 
-export const detectFromShell = (): string | null => {
+export const detectFromShell = (options: DetectOptions = {}): string | null => {
   // Only for environments where process.env.TERM is missing/unusable.
   try {
     const isWindows = process.platform === 'win32';
@@ -146,7 +173,17 @@ export const detectFromShell = (): string | null => {
       stdio: ['ignore', 'pipe', 'ignore']
     }).trim().toLowerCase();
 
-    return terminal ? terminal.replace(/[^a-z0-9]+/g, '_') : null;
+    if (!terminal) {
+      return null;
+    }
+
+    // Check for multiplexers first (unless preferOuter is set)
+    if (!options.preferOuter) {
+      if (/^tmux/.test(terminal)) return 'tmux';
+      if (/^screen/.test(terminal)) return 'screen';
+    }
+
+    return terminal.replace(/[^a-z0-9]+/g, '_');
   } catch {
     return null;
   }
@@ -164,6 +201,9 @@ export const detectFromProcessTitle = (): string | null => {
   if (/^kitty/.test(processTitle)) return 'kitty';
   if (/^wezterm/.test(processTitle)) return 'wezterm';
   if (/^hyper/.test(processTitle)) return 'hyper';
+  if (/^foot/.test(processTitle)) return 'foot';
+  if (/^rio/.test(processTitle)) return 'rio';
+  if (/^ghostty/.test(processTitle)) return 'ghostty';
 
   // Shell names
   if (/bash/.test(processTitle)) return 'bash';
@@ -187,14 +227,17 @@ export const detectFromProcessTitle = (): string | null => {
  * Heuristic to detect terminal as reliably as possible, with wide support.
  */
 
-export const detectTerminal = (): string => {
-  let terminal = detectFromEnv();
+export const detectTerminal = (options: DetectOptions = {}): string => {
+  let terminal = detectFromEnv(options);
+
   if (!terminal) {
-    terminal = detectFromShell();
+    terminal = detectFromShell(options);
   }
+
   if (!terminal) {
     terminal = detectFromProcessTitle();
   }
+
   return terminal || 'unknown';
 };
 
