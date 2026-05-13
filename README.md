@@ -138,7 +138,7 @@ The following terminals are supported. Detection is based on environment variabl
 * In the absence of a recognized terminal, a fallback sanitizer produces a normalized identifier or `unknown` as a last resort.
 * The detection logic is designed to cover terminals across UNIX-like systems (Linux, macOS) and Windows, providing broad compatibility for diverse development environments.
 
-## History
+## Release History
 
 ### v2.0.0
 
@@ -212,10 +212,10 @@ $ npm install -g verbose/verb#dev verb-generate-readme && verb
 
 ### Contributors
 
-| **Commits** | **Contributor** |  
-| --- | --- |  
-| 7 | [jonschlinkert](https://github.com/jonschlinkert) |  
-| 1 | [doowb](https://github.com/doowb) |  
+| **Commits** | **Contributor** |
+| --- | --- |
+| 7 | [jonschlinkert](https://github.com/jonschlinkert) |
+| 1 | [doowb](https://github.com/doowb) |
 
 ### Author
 
